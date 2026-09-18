@@ -1,6 +1,6 @@
 # Automated Failure Intelligence Platform
 
-A GitHub-ready reference implementation for automated test-failure triage:
+A reference implementation for automated test-failure triage:
 
 ```text
 Failed Test
