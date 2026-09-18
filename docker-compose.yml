@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-failure_intelligence}
+      POSTGRES_USER: ${POSTGRES_USER:-failure_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-failure_password}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-failure_user} -d ${POSTGRES_DB:-failure_intelligence}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - failure_intelligence_db:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://failure_user:failure_password@db:5432/failure_intelligence}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  failure_intelligence_db:

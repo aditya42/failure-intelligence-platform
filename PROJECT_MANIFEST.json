@@ -1,0 +1,12 @@
+{
+  "project": "Automated Failure Intelligence Platform",
+  "frontend": "React + TypeScript + Vite",
+  "backend": "FastAPI",
+  "database": "PostgreSQL 17",
+  "python_files_syntax_checked": 18,
+  "syntax_errors": [],
+  "file_count": 52,
+  "python_unit_tests": "5 passed",
+  "playwright_reporter_example": true,
+  "validation_note": "Python backend syntax compiled; unit tests passed. Frontend dependency installation was not completed in the execution sandbox."
+}

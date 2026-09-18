@@ -1,0 +1,67 @@
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import settings
+from app.models import FailureAnalysis, FailureIncident
+from app.schemas import EvidencePayload
+from app.services.classifier import classify
+from app.services.correlation import CorrelationCandidate, correlate
+from app.services.normalizer import normalize_evidence
+from app.services.owner import resolve_owner
+from app.services.rca import infer_root_cause
+
+
+class AnalysisPipeline:
+    async def analyze(self, db: AsyncSession, incident: FailureIncident) -> FailureAnalysis:
+        evidence = EvidencePayload.model_validate(incident.evidence)
+        features = normalize_evidence(evidence)
+        classification = classify(features)
+        rca = infer_root_cause(features, classification)
+
+        result = await db.execute(
+            select(FailureAnalysis)
+            .order_by(FailureAnalysis.created_at.desc())
+            .limit(settings.history_limit)
+        )
+        history_rows = result.scalars().all()
+
+        current = CorrelationCandidate(
+            category=classification.category,
+            probable_root_cause=rca.probable_root_cause,
+            endpoint_signature=features.endpoint_signature,
+            error_tokens=features.error_tokens,
+        )
+        history = [
+            CorrelationCandidate(
+                category=row.category,
+                probable_root_cause=row.probable_root_cause,
+                endpoint_signature=row.endpoint_signature,
+                error_tokens=row.error_tokens or [],
+            )
+            for row in history_rows
+            if row.incident_id != incident.id
+        ]
+        correlation = correlate(current, history, settings.correlation_threshold)
+        owner = await resolve_owner(db, rca.probable_root_cause, rca.failed_dependency)
+
+        analysis = FailureAnalysis(
+            incident_id=incident.id,
+            category=classification.category,
+            confidence=classification.confidence,
+            probable_root_cause=rca.probable_root_cause,
+            evidence_summary=rca.evidence_summary,
+            failed_dependency=rca.failed_dependency,
+            endpoint_signature=features.endpoint_signature,
+            error_tokens=features.error_tokens,
+            historical_similarity=correlation.best_similarity,
+            previous_incidents=correlation.previous_incidents,
+            recommended_owner=owner,
+            reasoning=rca.reasoning,
+        )
+        db.add(analysis)
+        await db.commit()
+        await db.refresh(analysis)
+        return analysis
+
+
+pipeline = AnalysisPipeline()
