@@ -13,6 +13,15 @@ export type Analysis = {
   created_at: string;
 };
 
+export type AnalysisJob = {
+  id: string;
+  incident_id: string;
+  status: "queued" | "completed" | "failed";
+  attempts: number;
+  last_error: string | null;
+  created_at: string;
+};
+
 export type Failure = {
   id: string;
   test_name: string;
@@ -26,6 +35,7 @@ export type Failure = {
   tags: string[];
   created_at: string;
   analysis: Analysis | null;
+  job: AnalysisJob | null;
 };
 
 export type Stats = {

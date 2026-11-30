@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { FullConfig, Reporter, TestCase, TestResult } from '@playwright/test';
 
 type HttpCall = {
@@ -19,7 +20,18 @@ export default class FailureIntelligenceReporter implements Reporter {
     // Reporter intentionally has no global mutable test state.
   }
 
-  async onTestEnd(test: TestCase, result: TestResult) {
+  private pending: Promise<void>[] = [];
+
+  onTestEnd(test: TestCase, result: TestResult) {
+    if (result.status === 'passed' || result.status === 'skipped') return;
+    this.pending.push(this.publish(test, result));
+  }
+
+  async onEnd() {
+    await Promise.allSettled(this.pending);
+  }
+
+  private async publish(test: TestCase, result: TestResult) {
     if (result.status === 'passed' || result.status === 'skipped') return;
 
     const attachments = result.attachments ?? [];
@@ -56,9 +68,11 @@ export default class FailureIntelligenceReporter implements Reporter {
     };
 
     try {
-      const response = await fetch(`${this.apiUrl}/api/v1/failures`, {
+      const key = createHash('sha256').update(JSON.stringify([this.runId, process.env.GITHUB_RUN_ATTEMPT ?? '1', test.id, result.retry])).digest('hex');
+      const response = await fetch(`${this.apiUrl}/api/v1/failure-jobs`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'Idempotency-Key': key },
+        signal: AbortSignal.timeout(10000),
         body: JSON.stringify(payload),
       });
       if (!response.ok) {

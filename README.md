@@ -188,3 +188,22 @@ Recommended next steps for an organization-wide platform:
 - `GET /health` — liveness
 
 See `docs/API.md` for request/response details.
+
+
+## Durable analysis (milestone 2)
+
+The original synchronous endpoint remains compatible. For CI ingestion use
+`POST /api/v1/failure-jobs` with an `Idempotency-Key` header and the same
+failure payload. It returns HTTP 202 and a job/incident ID. Poll
+`GET /api/v1/failure-jobs/{id}` and read the incident once completed.
+
+Docker Compose starts a separate PostgreSQL-backed worker; scale locally with
+`docker compose up --build --scale worker=3`. Workers use row locks and
+SKIP LOCKED; a successful analysis and completed job commit together.
+Caught analysis failures retry up to three attempts; crashed transactions roll
+back and become eligible again. Terminal failures are visible in the dashboard.
+The new queue table is additive and created at startup, preserving existing rows.
+Historical matching uses distinct earlier incidents in the same environment,
+not analysis revisions. The count is bounded by the configured history limit.
+
+See [milestone 2](docs/MILESTONE-2.md) for the smoke test and limitations.
