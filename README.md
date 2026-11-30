@@ -207,3 +207,23 @@ Historical matching uses distinct earlier incidents in the same environment,
 not analysis revisions. The count is bounded by the configured history limit.
 
 See [milestone 2](docs/MILESTONE-2.md) for the smoke test and limitations.
+
+
+## Enterprise intelligence (milestones 3–10)
+
+See [Enterprise guide](docs/ENTERPRISE.md) for architecture, API contracts,
+setup, security limitations, validation and deployment.
+
+- pgvector semantic search with optional OpenAI-compatible embeddings (1536 dimensions)
+- Evidence-cited LLM hypotheses, separate from deterministic RCA
+- Retry-aware flaky test statistics and Playwright attempt ingestion
+- Human feedback and conservative owner-learning consensus
+- Explicit Jira, Slack and GitHub issue delivery with duplicate protection
+- Prometheus/Grafana, optional OpenTelemetry and Datadog collector example
+- Role API keys, best-effort evidence minimization, and opt-in AI/external delivery
+- Kubernetes deployment template and k6 benchmark workflow
+
+Local deterministic mode works without AI credentials. Enable models in .env to
+use on-demand enrichment, or start the optional AI worker. Before upgrading an
+existing database volume, back it up and verify compatibility with the new
+pgvector image (same PostgreSQL major version). Do not delete existing volumes.

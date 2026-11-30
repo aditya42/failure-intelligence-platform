@@ -1,0 +1,11 @@
+services:
+  ai-worker:
+    build: ./backend
+    command: ["python", "-m", "app.ai_worker"]
+    env_file: .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://failure_user:failure_password@db:5432/failure_intelligence}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped

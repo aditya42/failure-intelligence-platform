@@ -164,3 +164,16 @@ code { color: #aabcf6; font-size: 11px; word-break: break-all; }
   .filters { flex-direction: column; }
   .filters select { min-height: 42px; }
 }
+
+.enterprise-overview { padding:18px; margin-bottom:18px; }
+.enterprise-overview h2,.enterprise-detail h3 { font-size:15px; margin:0 0 10px; }
+.enterprise-overview h3 {font-size:13px;}
+.enterprise-overview p,.flaky-list {font-size:12px;color:#a5b0c2;}
+.enterprise-stats {display:flex;flex-wrap:wrap;gap:18px;}
+.enterprise-stats>div {flex:1;min-width:130px;}
+.enterprise-detail h3 {margin-top:14px;}
+.enterprise-detail input,.enterprise-detail textarea {width:100%;margin:5px 0;padding:8px;border:1px solid #2b3850;background:#111a2a;color:#dce3f1;border-radius:6px;}
+.enterprise-actions {display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;}
+.enterprise-actions button {border:1px solid #2b3850;background:#111a2a;color:#dce3f1;border-radius:6px;padding:7px;}
+button:disabled {opacity:.5;cursor:not-allowed;}
+.flaky-list>div {padding:5px 0;}

@@ -48,3 +48,20 @@ jobs:
       - name: Cleanup
         if: always()
         run: docker compose down -v
+
+
+  enterprise:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start authenticated stack and provider stub
+        run: docker compose -f docker-compose.yml -f compose.test.yml up -d --build --wait db backend
+      - name: Verify enterprise features
+        run: python3 scripts/smoke_enterprise.py
+      - name: Collect logs
+        if: failure()
+        run: docker compose -f docker-compose.yml -f compose.test.yml logs --no-color
+      - name: Cleanup
+        if: always()
+        run: docker compose -f docker-compose.yml -f compose.test.yml down -v

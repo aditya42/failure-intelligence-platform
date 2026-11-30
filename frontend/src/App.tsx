@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { api } from "./api";
+import { EnterpriseOverview } from "./components/EnterpriseOverview";
 import { FailureDetail } from "./components/FailureDetail";
 import { FailureTable } from "./components/FailureTable";
 import { MetricCard } from "./components/MetricCard";
@@ -101,6 +102,7 @@ export default function App() {
             <span>Automated RCA & triage</span>
           </div>
         </div>
+        <button className="secondary-button" onClick={() => { const key = window.prompt("API key (stored only for this browser session; blank clears)"); if (key !== null) { if (key) sessionStorage.setItem("fi-api-key", key); else sessionStorage.removeItem("fi-api-key"); void load(); } }}>API access</button>
         <div className="status">
           <span className="status-dot" />
           {error ? "Dashboard unavailable" : loading ? "Refreshing" : "Dashboard connected"}
@@ -152,6 +154,7 @@ export default function App() {
           />
         </section>
 
+        <EnterpriseOverview />
         <section className="workspace">
           <div className="content">
             <div className="filters">

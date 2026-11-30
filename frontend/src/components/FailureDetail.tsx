@@ -1,5 +1,6 @@
 import { Activity, GitBranch, Server, Users, X } from "lucide-react";
 import type { Failure } from "../types";
+import { EnterpriseDetail } from "./EnterpriseDetail";
 
 type Props = {
   failure: Failure | null;
@@ -86,6 +87,7 @@ export function FailureDetail({ failure, onClose, onReanalyze }: Props) {
             </section>
           )}
 
+          <EnterpriseDetail key={a.id} failure={failure} />
           <button className="primary-button" onClick={() => onReanalyze(failure.id)}>
             Re-run analysis
           </button>

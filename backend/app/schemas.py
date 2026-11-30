@@ -2,7 +2,8 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from app.security import redact_evidence
 
 
 class HttpCall(BaseModel):
@@ -22,14 +23,19 @@ class EvidencePayload(BaseModel):
 
 
 class FailureCreate(BaseModel):
-    test_name: str
-    suite: str
-    run_id: str
-    repo: str
-    branch: str = "unknown"
-    commit_sha: str = "unknown"
-    environment: str = "unknown"
+    test_name: str = Field(min_length=1, max_length=500)
+    suite: str = Field(min_length=1, max_length=255)
+    run_id: str = Field(min_length=1, max_length=255)
+    repo: str = Field(min_length=1, max_length=255)
+    branch: str = Field(default='unknown', max_length=255)
+    commit_sha: str = Field(default='unknown', max_length=64)
+    environment: str = Field(default='unknown', max_length=100)
     evidence: EvidencePayload = Field(default_factory=EvidencePayload)
+
+    @field_validator('evidence', mode='before')
+    @classmethod
+    def sanitize(cls, value):
+        return redact_evidence(value.model_dump() if isinstance(value, EvidencePayload) else value)
     tags: list[str] = Field(default_factory=list)
 
 
