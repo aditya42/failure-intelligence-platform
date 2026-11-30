@@ -31,3 +31,20 @@ jobs:
           node-version: "22"
       - run: npm install
       - run: npm run build
+
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start database and API without worker
+        run: docker compose up -d --build --wait db backend
+      - name: Verify durable ingestion and correlation
+        run: python3 scripts/smoke_queue.py
+      - name: Collect service logs
+        if: failure()
+        run: docker compose logs --no-color db backend worker
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v

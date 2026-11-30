@@ -50,6 +50,8 @@ export default function App() {
 
   useEffect(() => {
     void load();
+    const timer = window.setInterval(() => void load(), 10000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   const categories = useMemo(
@@ -81,8 +83,12 @@ export default function App() {
   const dependencyCount = stats.category_distribution.DEPENDENCY_FAILURE ?? 0;
 
   async function reanalyze(id: string) {
-    await api.reanalyze(id);
-    await load();
+    try {
+      await api.reanalyze(id);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Reanalysis failed");
+    }
   }
 
   return (
@@ -97,7 +103,7 @@ export default function App() {
         </div>
         <div className="status">
           <span className="status-dot" />
-          Analysis service healthy
+          {error ? "Dashboard unavailable" : loading ? "Refreshing" : "Dashboard connected"}
         </div>
       </header>
 
@@ -140,8 +146,8 @@ export default function App() {
           />
           <MetricCard
             label="Auto-routed"
-            value={failures.filter((f) => f.analysis?.recommended_owner !== "Unassigned").length}
-            note="Failures with recommended owner"
+            value={failures.filter((f) => f.analysis && f.analysis.recommended_owner !== "Unassigned").length}
+            note="Recommended owner in recent 100"
             icon={<ShieldCheck size={20} />}
           />
         </section>

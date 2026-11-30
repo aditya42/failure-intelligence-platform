@@ -19,3 +19,10 @@ TEST_ENV=qa
 On every non-passing, non-skipped test, the reporter sends the test identity, CI metadata, exception, stderr and artifact references to the platform. Extend the `httpCalls` section using your existing HAR/network-capture fixture so dependency 4xx/5xx responses become first-class RCA evidence.
 
 For production, upload trace/HAR/screenshots to artifact/object storage and send URLs rather than raw binary data.
+
+
+The milestone-2 reporter submits to the durable `/api/v1/failure-jobs`
+endpoint and waits for pending submissions in `onEnd`. A key derived from the
+run, GitHub run attempt, test ID and retry makes repeated delivery idempotent
+for the same payload. Start the worker with Docker Compose. Network capture
+still requires a framework-specific adapter; trace paths are local references.

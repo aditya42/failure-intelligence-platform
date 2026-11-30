@@ -24,6 +24,13 @@ export function FailureDetail({ failure, onClose, onReanalyze }: Props) {
         </button>
       </div>
 
+      {failure.job && (
+        <section className="detail-section" role="status">
+          <span className="detail-label">Analysis job</span>
+          <p>{failure.job.status} · {failure.job.attempts} attempt(s)</p>
+          {failure.job.last_error && <p>{failure.job.last_error}</p>}
+        </section>
+      )}
       {a && (
         <>
           <section className="hero-analysis">

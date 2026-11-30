@@ -50,6 +50,17 @@ class AnalysisOut(BaseModel):
     created_at: datetime
 
 
+class JobOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    incident_id: UUID
+    status: str
+    attempts: int
+    last_error: str | None
+    created_at: datetime
+
+
 class FailureOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -65,6 +76,7 @@ class FailureOut(BaseModel):
     tags: list
     created_at: datetime
     analysis: AnalysisOut | None = None
+    job: JobOut | None = None
 
 
 class OwnerOut(BaseModel):

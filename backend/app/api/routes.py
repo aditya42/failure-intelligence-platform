@@ -1,15 +1,16 @@
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Header
 from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.database import get_db
-from app.models import ComponentOwner, FailureAnalysis, FailureIncident
-from app.schemas import AnalysisOut, FailureCreate, FailureOut, OwnerOut, StatsOut
+from app.models import AnalysisJob, ComponentOwner, FailureAnalysis, FailureIncident
+from app.schemas import AnalysisOut, FailureCreate, FailureOut, JobOut, OwnerOut, StatsOut
 from app.services.pipeline import pipeline
+from app.services.jobs import enqueue
 
 router = APIRouter(prefix="/api/v1")
 
@@ -29,6 +30,7 @@ def to_failure_out(incident: FailureIncident) -> FailureOut:
         tags=incident.tags,
         created_at=incident.created_at,
         analysis=AnalysisOut.model_validate(latest) if latest else None,
+        job=JobOut.model_validate(incident.job) if incident.job else None,
     )
 
 
@@ -46,16 +48,32 @@ async def create_failure(payload: FailureCreate, db: AsyncSession = Depends(get_
         tags=payload.tags,
     )
     db.add(incident)
-    await db.commit()
-    await db.refresh(incident)
+    await db.flush()
     await pipeline.analyze(db, incident)
 
     result = await db.execute(
         select(FailureIncident)
-        .options(selectinload(FailureIncident.analyses))
+        .options(selectinload(FailureIncident.analyses), selectinload(FailureIncident.job))
         .where(FailureIncident.id == incident.id)
     )
     return to_failure_out(result.scalar_one())
+
+
+@router.post("/failure-jobs", response_model=JobOut, status_code=202)
+async def submit_failure(
+    payload: FailureCreate,
+    idempotency_key: str = Header(min_length=1, max_length=255),
+    db: AsyncSession = Depends(get_db),
+) -> JobOut:
+    return JobOut.model_validate(await enqueue(db, payload, idempotency_key))
+
+
+@router.get("/failure-jobs/{job_id}", response_model=JobOut)
+async def get_job(job_id: UUID, db: AsyncSession = Depends(get_db)) -> JobOut:
+    job = await db.get(AnalysisJob, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Analysis job not found")
+    return JobOut.model_validate(job)
 
 
 @router.get("/failures", response_model=list[FailureOut])
@@ -68,7 +86,7 @@ async def list_failures(
 ) -> list[FailureOut]:
     stmt = (
         select(FailureIncident)
-        .options(selectinload(FailureIncident.analyses))
+        .options(selectinload(FailureIncident.analyses), selectinload(FailureIncident.job))
         .order_by(desc(FailureIncident.created_at))
         .limit(limit)
     )
@@ -84,18 +102,24 @@ async def list_failures(
             )
         )
 
-    rows = (await db.execute(stmt)).scalars().unique().all()
-    output = [to_failure_out(row) for row in rows]
     if category:
-        output = [item for item in output if item.analysis and item.analysis.category == category]
-    return output
+        latest_category = (
+            select(FailureAnalysis.category)
+            .where(FailureAnalysis.incident_id == FailureIncident.id)
+            .order_by(FailureAnalysis.created_at.desc(), FailureAnalysis.id.desc())
+            .limit(1)
+            .scalar_subquery()
+        )
+        stmt = stmt.where(latest_category == category)
+    rows = (await db.execute(stmt)).scalars().unique().all()
+    return [to_failure_out(row) for row in rows]
 
 
 @router.get("/failures/{incident_id}", response_model=FailureOut)
 async def get_failure(incident_id: UUID, db: AsyncSession = Depends(get_db)) -> FailureOut:
     result = await db.execute(
         select(FailureIncident)
-        .options(selectinload(FailureIncident.analyses))
+        .options(selectinload(FailureIncident.analyses), selectinload(FailureIncident.job))
         .where(FailureIncident.id == incident_id)
     )
     incident = result.scalar_one_or_none()
@@ -109,6 +133,11 @@ async def reanalyze_failure(incident_id: UUID, db: AsyncSession = Depends(get_db
     incident = await db.get(FailureIncident, incident_id)
     if not incident:
         raise HTTPException(status_code=404, detail="Failure incident not found")
+    job = (await db.execute(select(AnalysisJob).where(AnalysisJob.incident_id == incident_id).with_for_update())).scalar_one_or_none()
+    if job and job.status != "completed":
+        raise HTTPException(status_code=409, detail="Queued or failed job cannot be reanalyzed through this endpoint")
+    # Serialize synchronous reanalysis too.
+    await db.execute(select(FailureIncident.id).where(FailureIncident.id == incident_id).with_for_update())
     analysis = await pipeline.analyze(db, incident)
     return AnalysisOut.model_validate(analysis)
 

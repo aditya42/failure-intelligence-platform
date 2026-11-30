@@ -25,12 +25,16 @@ def _jaccard(left: list[str], right: list[str]) -> float:
 
 def similarity(current: CorrelationCandidate, historical: CorrelationCandidate) -> float:
     score = 0.0
+    overlap = _jaccard(current.error_tokens, historical.error_tokens)
+    same_endpoint = bool(current.endpoint_signature and current.endpoint_signature == historical.endpoint_signature)
+    generic_roots = {"undetermined", "application behavior", "downstream dependency", "test data / fixture", "automation harness / locator", "test environment"}
     if current.category == historical.category:
         score += 0.35
     if (
         current.probable_root_cause
         and historical.probable_root_cause
         and current.probable_root_cause.lower() == historical.probable_root_cause.lower()
+        and (current.probable_root_cause.lower() not in generic_roots or overlap >= 0.5 or same_endpoint)
     ):
         score += 0.30
     if (
@@ -39,7 +43,7 @@ def similarity(current: CorrelationCandidate, historical: CorrelationCandidate) 
         and current.endpoint_signature == historical.endpoint_signature
     ):
         score += 0.20
-    score += 0.15 * _jaccard(current.error_tokens, historical.error_tokens)
+    score += 0.15 * overlap
     return min(score, 1.0)
 
 

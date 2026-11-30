@@ -44,7 +44,7 @@ export function FailureTable({ failures, selectedId, onSelect }: Props) {
                 </td>
                 <td>
                   <span className={`badge category ${failure.analysis?.category ?? "pending"}`}>
-                    {categoryLabel(failure.analysis?.category)}
+                    {categoryLabel(failure.analysis?.category ?? failure.job?.status.toUpperCase())}
                   </span>
                 </td>
                 <td>{failure.analysis?.probable_root_cause ?? "—"}</td>

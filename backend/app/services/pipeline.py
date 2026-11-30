@@ -12,16 +12,30 @@ from app.services.rca import infer_root_cause
 
 
 class AnalysisPipeline:
-    async def analyze(self, db: AsyncSession, incident: FailureIncident) -> FailureAnalysis:
+    async def analyze(self, db: AsyncSession, incident: FailureIncident, *, commit: bool = True) -> FailureAnalysis:
         evidence = EvidencePayload.model_validate(incident.evidence)
         features = normalize_evidence(evidence)
         classification = classify(features)
         rca = infer_root_cause(features, classification)
 
-        result = await db.execute(
+        # Only the latest analysis of each earlier incident in this environment.
+        # DISTINCT ON is supported by the PostgreSQL system of record.
+        latest = (
             select(FailureAnalysis)
-            .order_by(FailureAnalysis.created_at.desc())
-            .limit(settings.history_limit)
+            .join(FailureIncident, FailureIncident.id == FailureAnalysis.incident_id)
+            .where(
+                FailureIncident.id != incident.id,
+                FailureIncident.environment == incident.environment,
+                FailureIncident.created_at < incident.created_at,
+            )
+            .distinct(FailureAnalysis.incident_id)
+            .order_by(FailureAnalysis.incident_id, FailureAnalysis.created_at.desc(), FailureAnalysis.id.desc())
+            .subquery()
+        )
+        from sqlalchemy.orm import aliased
+        historical = aliased(FailureAnalysis, latest)
+        result = await db.execute(
+            select(historical).order_by(historical.created_at.desc(), historical.id.desc()).limit(settings.history_limit)
         )
         history_rows = result.scalars().all()
 
@@ -59,7 +73,9 @@ class AnalysisPipeline:
             reasoning=rca.reasoning,
         )
         db.add(analysis)
-        await db.commit()
+        await db.flush()
+        if commit:
+            await db.commit()
         await db.refresh(analysis)
         return analysis
 
