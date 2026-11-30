@@ -1,0 +1,101 @@
+# Set image names/tags to your registry before applying.
+# Precreate fi-secrets with DATABASE_URL and four distinct role API keys.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fi-config
+data:
+  AUTH_REQUIRED: "true"
+  DEMO_SEED: "false"
+  CORS_ORIGINS: "https://failure-intelligence.example.com"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fi-backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: fi-backend}
+  template:
+    metadata:
+      labels: {app: fi-backend}
+    spec:
+      containers:
+        - name: backend
+          image: failure-intelligence/backend:1.0.0
+          envFrom:
+            - configMapRef: {name: fi-config}
+            - secretRef: {name: fi-secrets}
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet: {path: /ready, port: 8000}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: 8000}
+            initialDelaySeconds: 30
+          resources:
+            requests: {cpu: 200m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector: {app: fi-backend}
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fi-worker
+spec:
+  replicas: 3
+  selector:
+    matchLabels: {app: fi-worker}
+  template:
+    metadata:
+      labels: {app: fi-worker}
+    spec:
+      containers:
+        - name: worker
+          image: failure-intelligence/backend:1.0.0
+          command: ["python", "-m", "app.worker"]
+          envFrom:
+            - configMapRef: {name: fi-config}
+            - secretRef: {name: fi-secrets}
+          resources:
+            requests: {cpu: 200m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fi-frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: fi-frontend}
+  template:
+    metadata:
+      labels: {app: fi-frontend}
+    spec:
+      containers:
+        - name: frontend
+          image: failure-intelligence/frontend:1.0.0
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fi-frontend
+spec:
+  selector: {app: fi-frontend}
+  ports:
+    - port: 80
+      targetPort: 80

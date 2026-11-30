@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:17-alpine
+    image: pgvector/pgvector:pg17
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-failure_intelligence}
       POSTGRES_USER: ${POSTGRES_USER:-failure_user}
@@ -17,6 +17,9 @@ services:
 
   backend:
     build: ./backend
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://failure_user:failure_password@db:5432/failure_intelligence}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
@@ -33,6 +36,9 @@ services:
 
   worker:
     build: ./backend
+    env_file:
+      - path: .env
+        required: false
     command: ["python", "-m", "app.worker"]
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://failure_user:failure_password@db:5432/failure_intelligence}

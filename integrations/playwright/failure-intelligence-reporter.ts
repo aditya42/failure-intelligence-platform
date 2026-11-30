@@ -23,12 +23,30 @@ export default class FailureIntelligenceReporter implements Reporter {
   private pending: Promise<void>[] = [];
 
   onTestEnd(test: TestCase, result: TestResult) {
+    this.pending.push(this.publishAttempt(test, result));
     if (result.status === 'passed' || result.status === 'skipped') return;
     this.pending.push(this.publish(test, result));
   }
 
   async onEnd() {
     await Promise.allSettled(this.pending);
+  }
+
+  private headers(): Record<string,string> {
+    const key = process.env.FAILURE_INTELLIGENCE_API_KEY;
+    return {'content-type':'application/json', ...(key ? {'X-API-Key':key} : {})};
+  }
+
+  private async publishAttempt(test: TestCase, result: TestResult) {
+    try {
+      const response = await fetch(`${this.apiUrl}/api/v1/executions`, {
+        method:'POST', headers:this.headers(), signal:AbortSignal.timeout(10000),
+        body:JSON.stringify({repo:this.repo, environment:this.environment,
+          run_id:this.runId+'-'+(process.env.GITHUB_RUN_ATTEMPT ?? '1'), test_key:test.id,
+          test_name:test.title, retry:result.retry, status:result.status})
+      });
+      if(!response.ok) console.warn('[failure-intelligence] attempt ingest failed', response.status);
+    } catch {console.warn('[failure-intelligence] attempt ingest unavailable');}
   }
 
   private async publish(test: TestCase, result: TestResult) {
@@ -71,7 +89,7 @@ export default class FailureIntelligenceReporter implements Reporter {
       const key = createHash('sha256').update(JSON.stringify([this.runId, process.env.GITHUB_RUN_ATTEMPT ?? '1', test.id, result.retry])).digest('hex');
       const response = await fetch(`${this.apiUrl}/api/v1/failure-jobs`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'Idempotency-Key': key },
+        headers: { ...this.headers(), 'Idempotency-Key': key },
         signal: AbortSignal.timeout(10000),
         body: JSON.stringify(payload),
       });

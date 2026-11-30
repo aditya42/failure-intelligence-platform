@@ -1,0 +1,24 @@
+services:
+  mock-provider:
+    image: python:3.13-alpine
+    command: ["python", "/mock_provider.py"]
+    volumes:
+      - ./scripts/mock_provider.py:/mock_provider.py:ro
+  backend:
+    environment:
+      AI_BASE_URL: http://mock-provider:8090/v1
+      EMBEDDING_MODEL: mock-embedding
+      RCA_MODEL: mock-rca
+      SLACK_WEBHOOK_URL: http://mock-provider:8090/slack
+      JIRA_BASE_URL: http://mock-provider:8090
+      JIRA_EMAIL: ci@example.invalid
+      JIRA_API_TOKEN: mock-token
+      JIRA_PROJECT_KEY: MOCK
+      AUTH_REQUIRED: "true"
+      ADMIN_API_KEY: ci-admin-key-not-for-production-000
+      ANALYST_API_KEY: ci-analyst-key-not-for-production-000
+      INGEST_API_KEY: ci-ingest-key-not-for-production-000
+      VIEWER_API_KEY: ci-viewer-key-not-for-production-000
+    depends_on:
+      mock-provider:
+        condition: service_started

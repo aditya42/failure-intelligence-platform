@@ -1,0 +1,34 @@
+name: Ingestion benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      vus:
+        description: Virtual users
+        default: "25"
+        type: string
+      duration:
+        description: Test duration (e.g. 30s)
+        default: "30s"
+        type: string
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build --wait db backend worker
+      - name: Run k6
+        env:
+          VUS: ${{ inputs.vus }}
+          DURATION: ${{ inputs.duration }}
+        run: |
+          docker run --rm --network host -e VUS -e DURATION -v "$PWD/scripts:/scripts:ro" -v "$PWD:/results" grafana/k6:0.57.0 run --summary-export=/results/benchmark.json /scripts/load.js
+      - name: Save benchmark
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark
+          path: benchmark.json
+          if-no-files-found: warn
+      - if: always()
+        run: docker compose down -v
