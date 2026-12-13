@@ -11,6 +11,7 @@ from app.models import AnalysisJob, ComponentOwner, FailureAnalysis, FailureInci
 from app.schemas import AnalysisOut, FailureCreate, FailureOut, JobOut, OwnerOut, StatsOut
 from app.services.pipeline import pipeline
 from app.services.jobs import enqueue
+from app.services.stability import Decision, History, evaluate
 
 router = APIRouter(prefix="/api/v1")
 
@@ -200,3 +201,9 @@ async def stats(db: AsyncSession = Depends(get_db)) -> StatsOut:
         top_root_causes=[{"name": name, "count": count} for name, count in root_rows],
         average_confidence=round(float(avg_conf), 3),
     )
+
+
+@router.post("/stability/evaluate", response_model=Decision)
+def evaluate_stability(history: History) -> Decision:
+    """Evaluate one test/environment, oldest run first. No incident or CI mutation."""
+    return evaluate(history)
