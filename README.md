@@ -227,3 +227,20 @@ Local deterministic mode works without AI credentials. Enable models in .env to
 use on-demand enrichment, or start the optional AI worker. Before upgrading an
 existing database volume, back it up and verify compatibility with the new
 pgvector image (same PostgreSQL major version). Do not delete existing volumes.
+
+### CI stability decisions
+
+POST /api/v1/stability/evaluate with repo, test_name, environment, owner, critical,
+quarantined and runs. Supply one final result per CI run for the same test, branch and
+environment in chronological order. Each run contains run_id, revision and outcome
+(pass, fail, infra or skip). Send 1–100 runs. Duplicate IDs are rejected.
+
+The policy examines up to 30 contiguous results on the newest revision. Infrastructure
+errors and skips break the window. Quarantine requires at least ten samples, three
+failures, four outcome changes and a failure in the latest five. Critical tests (default),
+missing owners and failure rates above 50% require review when that pattern appears.
+Three consecutive failures always trigger regression review. Ten clean runs allow reinstatement.
+
+The response includes action, reason, sample_size, failure_rate, transitions and ordered
+evidence IDs. CI owns the ledger and applies decisions. Keep running quarantined tests,
+retain review evidence and keep release checks blocking on errors or review.
